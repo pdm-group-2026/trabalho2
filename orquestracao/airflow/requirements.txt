@@ -1,0 +1,3 @@
+# Somente o que a imagem oficial do Airflow não traz (versões das constraints do Airflow 3.1.0).
+# pyarrow: converter o CSV diário da Binance em Parquet na DAG btc_ingestao_binance.
+pyarrow==18.1.0

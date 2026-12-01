@@ -1,0 +1,4 @@
+# O que NÃO sobe para o Cloud Build no deploy do lancador-dataflow (gcloud run jobs deploy --source dataflow)
+.gcloudignore
+__pycache__/
+test_pipeline.py
