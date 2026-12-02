@@ -15,7 +15,7 @@ Regras:
   ambiente     Dataflow e endpoint ligados juntos ou desligados juntos:
                - Dataflow sem modelo no endpoint -> toda previsão vira erro_api;
                - endpoint ligado sem Dataflow     -> crédito gasto sem uso.
-  previsoes    menos de 20% de erro_api nas horas processadas nas últimas 2 horas
+  previsoes    no máximo 20% de erro_api nas horas processadas nas últimas 2 horas
                (vale a tentativa mais recente de cada hora)
 """
 

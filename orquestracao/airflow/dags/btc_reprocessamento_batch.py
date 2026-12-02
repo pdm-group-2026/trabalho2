@@ -4,13 +4,14 @@ ha_previsoes -> conferir_features -> gold_previsoes -> gold_desempenho -> checar
 
 0. Sem nenhuma previsão gravada ainda (antes da primeira demo), não há o que reprocessar:
    as tarefas seguintes ficam puladas, sem falha.
-1. Confere que as 13 features calculadas no stream (estado do Dataflow) são iguais às da
-   btc_trades_gold, a Gold do Trabalho 1 usada no treino (tolerância relativa de 0,01%).
+1. Confere que as 13 features calculadas no stream (estado do Dataflow) são iguais às calculadas
+   em batch sobre a fita de velas (view btc_features_da_fita, mesmas regras da Gold do Trabalho 1
+   usada no treino; tolerância relativa de 1e-6).
 2. Reconstrói a Gold das previsões (previsão x resultado real) e o desempenho por dia.
 3. Confere as regras de qualidade.
 
-Idempotente: as duas tabelas Gold são recriadas do zero a partir de btc_stream_previsoes e da
-btc_trades_gold, então rodar de novo não duplica nada.
+Idempotente: as duas tabelas Gold são recriadas do zero a partir de btc_stream_previsoes e do
+resultado real (btc_trades_gold ou velas de 1 minuto), então rodar de novo não duplica nada.
 """
 
 from __future__ import annotations

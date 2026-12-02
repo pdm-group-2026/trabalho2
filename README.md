@@ -174,7 +174,9 @@ Sem o Airflow, o job com a chamada à API também sobe pelo Cloud Shell: `bash d
 - **Uma chamada por hora fechada.** O modelo prevê por hora; chamar a cada minuto seria 60 vezes mais
   requisições para a mesma resposta.
 - **Todo evento é gravado.** Falha da API vira `erro_api` com o motivo, não perda de dado; a Gold usa só
-  `status = 'ok'`, e o monitoramento alerta se `erro_api` passar de 20% em 2 horas.
+  `status = 'ok'`, e o monitoramento alerta se mais de 20% das horas processadas nas últimas 2 horas
+  ficarem em `erro_api` (vale a tentativa mais recente de cada hora: hora reprocessada com sucesso conta
+  como ok).
 - **Gold reconstruída, não acumulada.** As Gold das previsões são recriadas a partir da Silver: reprocessar
   não duplica, e uma hora reproduzida duas vezes fica com a previsão mais recente.
 - **Ingestão leve e idempotente.** Os arquivos de velas de 1 minuto da Binance têm ~60 KB por dia, contra
@@ -184,10 +186,13 @@ Sem o Airflow, o job com a chamada à API também sobe pelo Cloud Shell: `bash d
 
 ## Testes
 
-| Onde | O que cobre |
-|---|---|
-| `dataflow/test_pipeline.py` | Bronze e Silver; features do stream iguais às do SQL; status dos eventos; tentativas, timeout, 422 sem repetir e renovação de token; ponta a ponta com 26 horas de velas |
-| `orquestracao/airflow/tests/` | as 6 DAGs rodando de verdade (`dag.test`) com Cloud Run, Dataflow, Vertex AI, GCS, BigQuery e Binance simulados: caminho feliz, falhas e alertas; leitura e validação das velas da Binance |
+| Onde | Testes | O que cobre |
+|---|---|---|
+| `dataflow/test_pipeline.py` | 6 | Bronze e Silver; features do stream iguais às do SQL; status dos eventos; tentativas, timeout, 422 sem repetir e renovação de token; ponta a ponta com 26 horas de velas |
+| `orquestracao/airflow/tests/` | 34 | as 6 DAGs rodando de verdade (`dag.test`) com Cloud Run, Dataflow, Vertex AI, GCS, BigQuery e Binance simulados: caminho feliz, falhas e alertas; leitura e validação das velas da Binance |
+
+Nenhum dos dois toca o GCP: `python dataflow/test_pipeline.py` (no venv do Dataflow) e
+`bash orquestracao/airflow/tests/rodar_testes.sh` (cria o próprio venv com o Airflow 3.1).
 
 ## API REST
 
@@ -220,6 +225,31 @@ milissegundo, a diferença chega a US$ 1,80 no fechamento e 0,06% na volatilidad
 ainda sem mudar nenhuma previsão. Por isso o Trabalho Final confere o stream contra
 `btc_features_da_fita` (`sql/final/11_view_features_da_fita.sql`): as mesmas regras da Gold do T1 sobre
 a fita de 1 minuto, com o mesmo desempate, onde stream e batch batem até o arredondamento.
+
+## Resultados do Trabalho Final
+
+Ensaio completo em 01/12/2026, com o Airflow na VM e a demo no replay de 26/06/2026 (horas das 13h às 17h,
+`inicio` 13:00 e `fim` 18:00) a 120x.
+
+| Verificação | Resultado |
+|---|---|
+| Ingestão da Binance (`btc_ingestao_binance`) | 88 dias novos (04/09 a 30/11/2026), checksum e validação ok; `btc_klines_1m` com 338.400 velas de 10/04 a 30/11, sem minuto faltando |
+| Demo ponta a ponta (`btc_demo_ponta_a_ponta`) | 5 de 5 horas com `status = 'ok'`, uma tentativa cada |
+| Latência da API vista pelo Dataflow | média de 213 ms (mínimo 139, máximo 377) em 13 chamadas; no T2, a rota `/prever` levava ~2 s |
+| Features do stream x `btc_features_da_fita` | iguais nas 5 horas (tolerância relativa de 1e-6) |
+| Previsão stream x batch | idêntica nas 5 horas; o modelo acertou 2 de 5 num dia agitado (a medida do modelo continua sendo a AUC do teste) |
+| Falha real: 403 na API | a conta do Dataflow não podia invocar o Cloud Run: as horas viraram `erro_api` com o motivo, o monitoramento alertou (56% de erro) e a checagem de qualidade barrou a Gold. Com o papel `run.invoker` (hoje em `deploy_lancador.sh`), a demo passou |
+| Testes | 6 do pipeline e 34 das DAGs, todos passando |
+
+### Limites e próximos passos
+
+- **Dados novos não entram no treino.** A ingestão diária estende a fita `btc_klines_1m`; os dias novos
+  servem para reproduzir horas que o modelo nunca viu e para calcular o resultado real delas na Gold
+  (`fonte_real = 'velas_1m'`).
+- **Sem retreino automático.** O modelo foi treinado uma vez, no Trabalho 2, com a Gold do Trabalho 1
+  (corte temporal 80/20, teste de abril a setembro de 2026). Em produção, o acompanhamento é a
+  `btc_gold_desempenho_diario`. Próximo passo: uma DAG de retreino que monte o treino com
+  `btc_features_da_fita`, compare a AUC com a do modelo campeão e só publique se for melhor.
 
 ## Do zero (Trabalhos 1 e 2)
 
